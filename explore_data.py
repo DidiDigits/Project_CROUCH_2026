@@ -1,19 +1,19 @@
-from importlib.resources import files
 from pathlib import Path
 import re
 import skrf as rf
 import matplotlib.pyplot as plt
+import pandas as pd
 
 
 def load_s2p_files(data_dir = Path("CRwoHC s2p data 20260924")):
     """ Carga todos los archivos .s2p en el directorio especificado y devuelve un diccionario de redes. """
-    files = sorted(data_dir.glob("*.s2p"))
-    print(f"Found {len(files)} files:")
+    files_paths = sorted(data_dir.glob("*.s2p"))
+    print(f"Found {len(files_paths)} files:")
 
 
     networks = {}
 
-    for f in files:
+    for f in files_paths:
         print(f"  {f.name}")
         networks[f.stem] = rf.Network(f)
 
@@ -117,13 +117,31 @@ def parse_key(name):
 
     return parsed
 
+def build_metadata_table(networks):
+    """Construye una tabla con los metadatos de todos los archivos cargados."""
+
+    records = []
+
+    for name in networks.keys():
+        parsed = parse_key(name)
+        records.append(parsed)
+
+    return pd.DataFrame(records)
+
 
 networks = load_s2p_files()
 # Inspeccionando las propiedades de la red y graficando los parámetros S del primer archivo cargado
-iterator = iter(networks.values()) #Creando un iterador
-ntwk = next(iterator)
+#iterator = iter(networks.values()) #Creando un iterador
+#ntwk = next(iterator)
+ntwk = networks['CRwoHC_S8p6_M10E90_5']
 print(ntwk.name)
 check_network_properties(ntwk)
 plot_s_parameters(ntwk)
 parsed_info = parse_key('CRwoHC_S8p6_ECALV8_2.s2p')
 print(parsed_info)
+
+metadata = build_metadata_table(networks)
+display(metadata)
+print("Total de datos:", len(metadata))
+print(metadata["mixture"].value_counts(dropna=False))
+print(metadata["vial_number"].value_counts(dropna=False).sort_index())
