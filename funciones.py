@@ -369,18 +369,138 @@ def get_methanol_concentration(mixture):
 def classify_condition(row):
     """ Clasifica la condición de la medición basada en los metadatos. """
     if row["is_empty"]:
-        return "Empty"
+        return "Vacio"
 
     if row["is_calibration"]:
         if row["mixture"] == "E":
-            return "Ethanol_ref"
+            return "Etanol_ref"
         elif row["mixture"] == "M":
-            return "Methanol_ref"
+            return "Metanol_ref"
 
     if pd.notna(row["mixture"]):
-        return "Mixture"
+        return "Mezcla"
 
     if row["is_air"]:
-        return "No_sample"
+        return "No_vial"
 
     return "Other"
+
+def build_feature_table(networks, metadata):
+    """ Construye una tabla de características a partir de las redes y los metadatos. """
+    records = []
+
+    for _, row in metadata.iterrows():
+
+        ntwk = networks[row["raw_name"]]
+
+        results = extract_resonance_parameters(ntwk)
+
+        record = {
+            "raw_name": row["raw_name"],
+            "sensor_name": row["sensor_name"],
+            "separation": row["separation"],
+            "condition": row["condition"],
+            "mixture": row["mixture"],
+            "vial_number": row["vial_number"],
+            "measurement_number": row["measurement_number"],
+            "methanol_pct": get_methanol_concentration(row["mixture"]),
+            **results
+        }
+
+        records.append(record)
+
+    return pd.DataFrame(records)
+
+def plot_calibration_by_vial(data, parameter, ylabel, title):
+    """ Grafica la distribución de un parámetro específico para las condiciones de calibración (Etanol y Metanol) por número de vial. """
+    fig, ax = plt.subplots(figsize=(12, 6))
+
+    conditions = ["Etanol_ref", "Metanol_ref"]
+    colors = ["tab:blue", "tab:orange"]
+    offsets = [-0.12, 0.12]
+
+    for condition, color, offset in zip(conditions, colors, offsets):
+        subset = data[data["condition"] == condition]
+
+        for vial in sorted(subset["vial_number"].unique()):
+            values = subset.loc[
+                subset["vial_number"] == vial, parameter
+            ]
+
+            x = vial + offset
+
+            # Mediciones individuales
+            ax.scatter(
+                np.full(len(values), x),
+                values,
+                color=color,
+                alpha=0.45,
+                s=35
+            )
+
+            # Media y desviación estándar
+            mean = values.mean()
+            std = values.std()
+
+            ax.errorbar(
+                x, mean,
+                yerr=std,
+                fmt="o",
+                color=color,
+                markersize=7,
+                capsize=4,
+                elinewidth=1.5
+            )
+
+    ax.set_xlabel("Número de vial")
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    ax.set_xticks(range(11))
+    ax.grid(axis="y", alpha=0.3)
+
+    ax.plot([], [], "o", color="tab:blue", label="Etanol puro")
+    ax.plot([], [], "o", color="tab:orange", label="Metanol puro")
+    ax.legend()
+
+    plt.tight_layout()
+    plt.show()
+
+def plot_mixture_by_concentration(data, parameter, ylabel, title):
+    fig, ax = plt.subplots(figsize=(11, 6))
+
+    concentrations = sorted(data["methanol_pct"].unique())
+
+    for concentration in concentrations:
+        values = data.loc[
+            data["methanol_pct"] == concentration,
+            parameter
+        ]
+
+        ax.scatter(
+            np.full(len(values), concentration),
+            values,
+            alpha=0.5,
+            s=35
+        )
+
+        mean = values.mean()
+        std = values.std()
+
+        ax.errorbar(
+            concentration,
+            mean,
+            yerr=std,
+            fmt="o",
+            color="black",
+            markersize=7,
+            capsize=4
+        )
+
+    ax.set_xlabel("Concentración de metanol (%)")
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    ax.set_xticks(concentrations)
+    ax.grid(alpha=0.3)
+
+    plt.tight_layout()
+    plt.show()
