@@ -266,9 +266,9 @@ def plot_resonance_parameters(ntwk, results):
                 label="-3 dB")
 
     plt.xlim(2.40, 2.55)
-    plt.xlabel("Frecuencia (GHz)")
+    plt.xlabel("Frequency (GHz)")
     plt.ylabel("S21 (dB)")
-    plt.title("Parámetros de resonancia")
+    plt.title("Resonance Parameters Extraction")
     plt.legend()
     plt.grid(alpha=0.3)
 
